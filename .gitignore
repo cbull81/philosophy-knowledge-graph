@@ -1,0 +1,5 @@
+node_modules/
+dist/
+.env
+public/philosophy_graph.json
+.DS_Store
