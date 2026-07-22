@@ -1,17 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import * as d3 from "d3";
-import { computeRadialInitialPositions } from "../utils/graphFilters.js";
-
-const COMMUNITY_COLORS = [
-  "#78B4D4", "#D4A878", "#A878D4", "#78D4A8",
-  "#D47878", "#D4D478", "#78D4D4", "#D478A8",
-  "#88B478", "#B49878", "#A8B4D4", "#D4B8A8",
-  "#78A8D4", "#D478D4", "#A8D478",
-];
-
-function communityColor(c) {
-  return COMMUNITY_COLORS[c % COMMUNITY_COLORS.length];
-}
+import { computeRadialInitialPositions, domainColor } from "../utils/graphFilters.js";
 
 function nodeRadius(normCentrality, nodeId) {
   return 5 + (normCentrality[nodeId] || 0) * 12;
@@ -23,7 +12,6 @@ function getLabelTier(v) {
   return 3;
 }
 
-// O(n) hit test — check nodes in reverse paint order so top-most wins.
 function hitTest(offsetX, offsetY, simNodes, transform, normCentrality) {
   const [wx, wy] = transform.invert([offsetX, offsetY]);
   for (let i = simNodes.length - 1; i >= 0; i--) {
@@ -37,8 +25,7 @@ function hitTest(offsetX, offsetY, simNodes, transform, normCentrality) {
   return null;
 }
 
-// ── Full-canvas frame draw ─────────────────────────────────────────────────────
-function drawFrame(ctx, simNodes, simEdges, transform, normCentrality, communities, selectedId) {
+function drawFrame(ctx, simNodes, simEdges, transform, normCentrality, selectedId) {
   const { width, height } = ctx.canvas;
   const { x: tx, y: ty, k } = transform;
 
@@ -46,7 +33,6 @@ function drawFrame(ctx, simNodes, simEdges, transform, normCentrality, communiti
   ctx.save();
   ctx.setTransform(k, 0, 0, k, tx, ty);
 
-  // Build neighbor set for selection dimming
   const connected = new Set();
   if (selectedId) {
     connected.add(selectedId);
@@ -104,7 +90,7 @@ function drawFrame(ctx, simNodes, simEdges, transform, normCentrality, communiti
     if (node.x === undefined) continue;
     const active = !selectedId || connected.has(node.id);
     const alpha = active ? 1 : 0.07;
-    const color = communityColor(communities[node.id] ?? 0);
+    const color = domainColor(node.philoDomain);
     const key = `${alpha}_${color}`;
     if (!colorGroups[key]) colorGroups[key] = { alpha, color, nodes: [] };
     colorGroups[key].nodes.push(node);
@@ -122,7 +108,7 @@ function drawFrame(ctx, simNodes, simEdges, transform, normCentrality, communiti
     ctx.fill();
   }
 
-  // ── Node outlines — single pass over active nodes only ────────────────────
+  // ── Node outlines ─────────────────────────────────────────────────────────
   ctx.strokeStyle = "#0D0F14";
   ctx.lineWidth = 1.5 / k;
   ctx.globalAlpha = 1;
@@ -159,9 +145,7 @@ function drawFrame(ctx, simNodes, simEdges, transform, normCentrality, communiti
 export default function GraphCanvas({
   nodes,
   edges,
-  communities,
   normCentrality,
-  communityLabels,
   visibleNodeIds,
   onNodeClick,
   selectedId,
@@ -176,11 +160,9 @@ export default function GraphCanvas({
   const isDraggingRef = useRef(false);
 
   const normCentralityRef = useRef(normCentrality);
-  const communitiesRef = useRef(communities);
   const selectedIdRef = useRef(selectedId);
   const onNodeClickRef = useRef(onNodeClick);
   useEffect(() => { normCentralityRef.current = normCentrality; }, [normCentrality]);
-  useEffect(() => { communitiesRef.current = communities; }, [communities]);
   useEffect(() => { onNodeClickRef.current = onNodeClick; }, [onNodeClick]);
 
   const [dims, setDims] = useState({ width: 900, height: 650 });
@@ -210,10 +192,9 @@ export default function GraphCanvas({
       simEdgesRef.current,
       transformRef.current,
       normCentrality,
-      communities,
       selectedId
     );
-  }, [selectedId, normCentrality, communities]);
+  }, [selectedId, normCentrality]);
 
   // ── Main effect: simulation + zoom + interaction ───────────────────────────
   useEffect(() => {
@@ -264,7 +245,7 @@ export default function GraphCanvas({
       })
       .on("zoom", (e) => {
         transformRef.current = e.transform;
-        drawFrame(ctx, simNodesRef.current, simEdgesRef.current, e.transform, normCentralityRef.current, communitiesRef.current, selectedIdRef.current);
+        drawFrame(ctx, simNodesRef.current, simEdgesRef.current, e.transform, normCentralityRef.current, selectedIdRef.current);
       });
 
     d3.select(canvas).call(zoom);
@@ -280,7 +261,7 @@ export default function GraphCanvas({
     simRef.current = simulation;
 
     simulation.on("tick", () => {
-      drawFrame(ctx, simNodes, simEdges, transformRef.current, normCentralityRef.current, communitiesRef.current, selectedIdRef.current);
+      drawFrame(ctx, simNodes, simEdges, transformRef.current, normCentralityRef.current, selectedIdRef.current);
     });
 
     let mouseDownPos = null;
@@ -363,10 +344,7 @@ export default function GraphCanvas({
       canvas.removeEventListener("mouseleave", onMouseLeave);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dims, nodes, edges, communities, normCentrality, visibleNodeIds]);
-
-  // ── Community legend ───────────────────────────────────────────────────────
-  const uniqueCommunities = [...new Set(Object.values(communities))].sort((a, b) => a - b);
+  }, [dims, nodes, edges, normCentrality, visibleNodeIds]);
 
   return (
     <div
@@ -408,26 +386,12 @@ export default function GraphCanvas({
           background: "#0D0F14E8",
           border: "1px solid #1E2330",
           borderRadius: 6,
-          padding: "10px 14px",
-          maxWidth: 200,
-          maxHeight: 220,
-          overflowY: "auto",
+          padding: "8px 12px",
           pointerEvents: "none",
         }}
       >
-        <div style={{ fontSize: 9, color: "#3A4460", letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 7 }}>
-          Communities
-        </div>
-        {uniqueCommunities.map((c) => (
-          <div key={c} style={{ display: "flex", alignItems: "flex-start", gap: 7, marginBottom: 5 }}>
-            <div style={{ width: 7, height: 7, borderRadius: "50%", background: communityColor(c), flexShrink: 0, marginTop: 2 }} />
-            <span style={{ fontSize: 10, color: "#7888A8", lineHeight: 1.4 }}>
-              {communityLabels?.[c]?.label || `Cluster ${c}`}
-            </span>
-          </div>
-        ))}
-        <div style={{ marginTop: 8, fontSize: 9, color: "#2A3450", lineHeight: 1.6 }}>
-          Size = centrality · Zoom for labels
+        <div style={{ fontSize: 9, color: "#2A3450", lineHeight: 1.6, fontFamily: "Georgia, serif" }}>
+          Color = domain · Size = centrality · Zoom for labels
         </div>
       </div>
     </div>

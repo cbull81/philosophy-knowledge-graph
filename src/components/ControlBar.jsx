@@ -1,40 +1,20 @@
 const FONT = "Georgia, serif";
 
-const COMMUNITY_COLORS = [
-  "#78B4D4", "#D4A878", "#A878D4", "#78D4A8",
-  "#D47878", "#D4D478", "#78D4D4", "#D478A8",
-  "#88B478", "#B49878", "#A8B4D4", "#D4B8A8",
-  "#78A8D4", "#D478D4", "#A8D478",
-];
-
-function communityColor(c) {
-  return COMMUNITY_COLORS[c % COMMUNITY_COLORS.length];
-}
-
 export default function ControlBar({
-  communities,
-  communityLabels,
   normCentrality,
   filters,
   onFiltersChange,
   totalNodes,
   visibleCount,
 }) {
-  const uniqueCommunities = [...new Set(Object.values(communities || {}))].sort(
-    (a, b) => a - b
-  );
-
-  const hasActiveFilters =
-    filters.searchQuery ||
-    filters.communityFilter !== null ||
-    filters.minCentrality > 0;
+  const hasActiveFilters = filters.searchQuery || filters.minCentrality > 0;
 
   const update = (key, value) => {
     onFiltersChange({ ...filters, [key]: value });
   };
 
   const clearAll = () => {
-    onFiltersChange({ searchQuery: "", communityFilter: null, minCentrality: 0 });
+    onFiltersChange({ searchQuery: "", minCentrality: 0 });
   };
 
   return (
@@ -80,80 +60,6 @@ export default function ControlBar({
             caretColor: "#78B4D4",
           }}
         />
-      </div>
-
-      {/* Community filter */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          padding: "0 14px",
-          borderRight: "1px solid #1A1E2A",
-          height: "100%",
-          gap: 8,
-          flexShrink: 0,
-        }}
-      >
-        <span style={{ fontSize: 11, color: "#3A4460", flexShrink: 0 }}>Community</span>
-        <div style={{ position: "relative" }}>
-          <select
-            value={filters.communityFilter === null ? "" : String(filters.communityFilter)}
-            onChange={(e) =>
-              update(
-                "communityFilter",
-                e.target.value === "" ? null : Number(e.target.value)
-              )
-            }
-            style={{
-              background: "#0F1119",
-              border: "1px solid #2E3448",
-              borderRadius: 3,
-              color: "#C8CEDD",
-              fontSize: 11,
-              fontFamily: FONT,
-              padding: "3px 22px 3px 8px",
-              cursor: "pointer",
-              appearance: "none",
-              minWidth: 120,
-            }}
-          >
-            <option value="">All</option>
-            {uniqueCommunities.map((c) => (
-              <option key={c} value={String(c)}>
-                {communityLabels?.[c]?.label
-                  ? communityLabels[c].label
-                  : `Cluster ${c}`}
-              </option>
-            ))}
-          </select>
-          <span
-            style={{
-              position: "absolute",
-              right: 7,
-              top: "50%",
-              transform: "translateY(-50%)",
-              color: "#3A4460",
-              fontSize: 9,
-              pointerEvents: "none",
-            }}
-          >
-            ▼
-          </span>
-          {filters.communityFilter !== null && (
-            <span
-              style={{
-                position: "absolute",
-                left: -8,
-                top: "50%",
-                transform: "translateY(-50%)",
-                width: 6,
-                height: 6,
-                borderRadius: "50%",
-                background: communityColor(filters.communityFilter),
-              }}
-            />
-          )}
-        </div>
       </div>
 
       {/* Centrality slider */}
