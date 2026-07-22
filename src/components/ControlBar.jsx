@@ -1,21 +1,29 @@
+import { getDomainBreakdown, domainColor } from "../utils/graphFilters.js";
+
 const FONT = "Georgia, serif";
 
 export default function ControlBar({
+  nodes,
   normCentrality,
   filters,
   onFiltersChange,
   totalNodes,
   visibleCount,
 }) {
-  const hasActiveFilters = filters.searchQuery || filters.minCentrality > 0;
+  const domains = getDomainBreakdown(nodes || []).map(([domain]) => domain);
+
+  const hasActiveFilters =
+    filters.searchQuery || filters.domainFilter !== null || filters.minCentrality > 0;
 
   const update = (key, value) => {
     onFiltersChange({ ...filters, [key]: value });
   };
 
   const clearAll = () => {
-    onFiltersChange({ searchQuery: "", minCentrality: 0 });
+    onFiltersChange({ searchQuery: "", domainFilter: null, minCentrality: 0 });
   };
+
+  const activeColor = filters.domainFilter ? domainColor(filters.domainFilter) : null;
 
   return (
     <div
@@ -60,6 +68,73 @@ export default function ControlBar({
             caretColor: "#78B4D4",
           }}
         />
+      </div>
+
+      {/* Domain filter */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          padding: "0 14px",
+          borderRight: "1px solid #1A1E2A",
+          height: "100%",
+          gap: 8,
+          flexShrink: 0,
+        }}
+      >
+        <span style={{ fontSize: 11, color: "#3A4460", flexShrink: 0 }}>Domain</span>
+        <div style={{ position: "relative" }}>
+          {activeColor && (
+            <span
+              style={{
+                position: "absolute",
+                left: -8,
+                top: "50%",
+                transform: "translateY(-50%)",
+                width: 6,
+                height: 6,
+                borderRadius: "50%",
+                background: activeColor,
+              }}
+            />
+          )}
+          <select
+            value={filters.domainFilter ?? ""}
+            onChange={(e) =>
+              update("domainFilter", e.target.value === "" ? null : e.target.value)
+            }
+            style={{
+              background: "#0F1119",
+              border: "1px solid #2E3448",
+              borderRadius: 3,
+              color: activeColor ?? "#C8CEDD",
+              fontSize: 11,
+              fontFamily: FONT,
+              padding: "3px 22px 3px 8px",
+              cursor: "pointer",
+              appearance: "none",
+              minWidth: 150,
+            }}
+          >
+            <option value="">All domains</option>
+            {domains.map((d) => (
+              <option key={d} value={d}>{d}</option>
+            ))}
+          </select>
+          <span
+            style={{
+              position: "absolute",
+              right: 7,
+              top: "50%",
+              transform: "translateY(-50%)",
+              color: "#3A4460",
+              fontSize: 9,
+              pointerEvents: "none",
+            }}
+          >
+            ▼
+          </span>
+        </div>
       </div>
 
       {/* Centrality slider */}

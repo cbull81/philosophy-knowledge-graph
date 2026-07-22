@@ -34,13 +34,14 @@ export function domainColor(domain) {
  * @returns {Set<string>}
  */
 export function applyFilters(nodes, normCentrality, filters) {
-  const { searchQuery = "", minCentrality = 0 } = filters;
+  const { searchQuery = "", domainFilter = null, minCentrality = 0 } = filters;
   const queryLower = searchQuery.toLowerCase().trim();
   const threshold = minCentrality / 100;
 
   const visible = new Set();
   for (const node of nodes) {
     if (queryLower && !node.title.toLowerCase().includes(queryLower)) continue;
+    if (domainFilter !== null && node.philoDomain !== domainFilter) continue;
     if (threshold > 0 && (normCentrality[node.id] || 0) < threshold) continue;
     visible.add(node.id);
   }

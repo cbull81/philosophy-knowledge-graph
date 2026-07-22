@@ -116,6 +116,7 @@ export default function App() {
   const [selectedId, setSelectedId] = useState(null);
   const [filters, setFilters] = useState({
     searchQuery: "",
+    domainFilter: null,
     minCentrality: 0,
   });
 
@@ -163,7 +164,7 @@ export default function App() {
   const visibleNodeIds = useMemo(() => {
     if (!graphData || !analysis) return null;
 
-    const hasActiveFilters = filters.searchQuery || filters.minCentrality > 0;
+    const hasActiveFilters = filters.searchQuery || filters.domainFilter !== null || filters.minCentrality > 0;
 
     if (!hasActiveFilters) return null;
 
@@ -263,6 +264,7 @@ export default function App() {
 
       {/* Filter controls */}
       <ControlBar
+        nodes={graphData.nodes}
         normCentrality={analysis.normCentrality}
         filters={filters}
         onFiltersChange={setFilters}
